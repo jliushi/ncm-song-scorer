@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ncm-scorer · 网易云新歌爆款潜力榜</title>
+<meta name="description" content="每日采集的新歌研究榜，提供评分构成、发行筛选、歌曲搜索和官方试听入口。">
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0b0d;
+    --card: #141416;
+    --ink: #f4f4f5;
+    --muted: #8d8d93;
+    --line: #26262b;
+    --accent: #ec4141;
+    --gold: #f0c36a;
+    --vip: #f0a14a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    background:
+      radial-gradient(900px 420px at 10% -10%, #3a121480, transparent 55%),
+      var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .wrap {
+    width: min(980px, calc(100% - 28px));
+    margin: 0 auto;
+    padding: 36px 0 80px;
+  }
+  .hero {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    padding-bottom: 22px;
+    border-bottom: 1px solid var(--line);
+  }
+  .kicker {
+    margin: 0 0 8px;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .16em;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(1.8rem, 5vw, 2.6rem);
+    font-weight: 780;
+    letter-spacing: -.04em;
+    line-height: 1.1;
+  }
+  .meta {
+    margin: 0;
+    max-width: 280px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: right;
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 14px 20px;
+    flex-wrap: wrap;
+    margin: 18px 0 16px;
+  }
+  .filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .filter-label { color: var(--muted); font-size: 12px; }
+  .filters {
+    display: flex;
+    padding: 3px;
+    border-radius: 999px;
+    background: #1c1c20;
+  }
+  .filters button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .filters button.on {
+    background: var(--accent);
+    color: #fff;
+  }
+  #player-box {
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    margin-bottom: 14px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #1a1a1e;
+  }
+  #player-box audio { width: 100%; display: block; }
+  .play-title { font-weight: 700; margin-bottom: 8px; }
+  .play-hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .board {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .board-head, .row {
+    display: grid;
+    grid-template-columns: 48px 64px minmax(0, 1.5fr) minmax(0, .9fr) 104px 44px;
+    gap: 10px;
+    align-items: center;
+    padding: 13px 16px;
+  }
+  .board-head {
+    color: #6f6f75;
+    font-size: 12px;
+    letter-spacing: .04em;
+    border-bottom: 1px solid var(--line);
+    background: #18181b;
+  }
+  .song { border-bottom: 1px solid var(--line); cursor: pointer; }
+  .song:last-child { border-bottom: 0; }
+  .song:hover { background: #1c1c20; }
+  .song.hidden { display: none; }
+  .c-rank, .c-score { font-variant-numeric: tabular-nums; }
+  .c-rank {
+    color: #6f6f75;
+    font-size: 18px;
+    font-weight: 760;
+  }
+  .c-score { font-size: 18px; font-weight: 780; }
+  .top3 .c-rank { color: var(--accent); }
+  .top3 .c-score { color: var(--gold); }
+  .name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+  }
+  .name a { color: inherit; text-decoration: none; }
+  .name a:hover { color: var(--accent); }
+  .artists, .sub { color: var(--muted); font-size: 13px; }
+  .sub { display: none; margin-top: 4px; }
+  .c-date { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 4px;
+    padding: 1px 6px;
+    background: #2a2a30;
+    color: #c8c8ce;
+  }
+  .badge.vip { background: #3a2612; color: var(--vip); }
+  button.play {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  button.play:hover { filter: brightness(1.12); }
+  .detail { padding: 0 16px 14px; }
+  .parts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .parts span {
+    background: #1c1c20;
+    border-radius: 8px;
+    padding: 5px 8px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .parts b { color: var(--ink); margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .foot {
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 22px;
+    max-width: 68ch;
+  }
+  a { color: #ff7a7a; }
+  button, input { font: inherit; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .search { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .search input { flex: 1 1 220px; min-width: 0; max-width: 440px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+  #result-count, .data-age { font-size: 12px; color: var(--muted); }
+  #freshness, #empty-state { padding: 14px; color: var(--gold); }
+  .details-toggle, .close-player, .retry-player { border: 1px solid var(--line); background: #252529; color: var(--ink); border-radius: 6px; padding: 5px 8px; cursor: pointer; }
+  .details-toggle { font-size: 11px; margin-top: 4px; }
+  .player-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  @media (max-width: 760px) {
+    .wrap { width: min(100% - 18px, 980px); padding-top: 20px; }
+    .hero { display: block; }
+    .meta { max-width: none; text-align: left; margin-top: 10px; }
+    .board-head, .c-score, .c-artists, .c-date { display: none; }
+    .row {
+      grid-template-columns: 36px minmax(0, 1fr) 38px;
+      padding: 12px;
+    }
+    .sub { display: block; }
+    .detail { padding-left: 12px; padding-right: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <div>
+  <p class="kicker">ncm-scorer</p>
+  <h1>新歌爆款潜力榜</h1>
+  </div>
+  <p class="meta">采集更新于 2026-12-19 06:43 UTC · 启发式 heuristic-v2（Live 降权 + 歌手上榜热） · 数据来自网易云音乐新歌榜及歌手近作（近 30 天发行），每日自动采集</p>
+</header>
+<p id="freshness" role="status" hidden>数据已超过 48 小时未更新，当前展示上次采集结果。</p>
+<div class="toolbar" id="filters">
+  <div class="filter-group" data-group="time">
+    <span class="filter-label">发行</span>
+    <div class="filters">
+      <button type="button" data-time="month" class="on" aria-pressed="true">近 30 天</button>
+      <button type="button" data-time="week" aria-pressed="false">近 7 天</button>
+    </div>
+  </div>
+  <div class="filter-group" data-group="live">
+    <span class="filter-label">类型</span>
+    <div class="filters">
+      <button type="button" data-live="all" class="on" aria-pressed="true">含 Live</button>
+      <button type="button" data-live="studio" aria-pressed="false">不含 Live</button>
+    </div>
+  </div>
+</div>
+<div class="search"><label for="song-search">搜索歌曲 / 歌手</label><input id="song-search" type="search" placeholder="输入歌名或歌手" autocomplete="off"><span id="result-count" role="status"></span></div>
+<div id="player-box" hidden>
+  <div class="play-title"></div><audio controls preload="metadata"></audio>
+  <div class="play-hint" role="status"></div>
+  <div class="player-actions"><button type="button" class="retry-player">重试</button><a class="official" target="_blank" rel="noopener noreferrer">前往网易云</a><button type="button" class="close-player">关闭试听</button></div>
+</div>
+<div class="board">
+  <div class="board-head">
+    <span>#</span><span>分数</span><span>歌曲</span><span>歌手</span><span>发布</span><span></span>
+  </div>
+  <article class="song top3" data-live="0" data-age="24" data-published="1795536000000" data-search="仓央情歌 许飞"><div class="row"><div class="c-rank">1</div><div class="c-score">73.0</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464754830" target="_blank" rel="noopener">仓央情歌</a></div><div class="sub">许飞 · 73.0 · 发布 2026-11-25</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464754830">分数明细</button></div><div class="c-artists artists">许飞</div><div class="c-date">2026-11-25</div><div class="c-play"><button class="play" data-id="3464754830" data-fee="8" data-name="仓央情歌" aria-label="播放 仓央情歌" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464754830" hidden><div class="parts"><span>讨论密度<b>27.7</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.6</b></span><span>歌手资历<b>10.7</b></span><span>上榜热<b>12.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song top3" data-live="0" data-age="29" data-published="1795104000000" data-search="任天堂 g.e.m.邓紫棋"><div class="row"><div class="c-rank">2</div><div class="c-score">72.6</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3461983295" target="_blank" rel="noopener">任天堂</a></div><div class="sub">G.E.M.邓紫棋 · 72.6 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3461983295">分数明细</button></div><div class="c-artists artists">G.E.M.邓紫棋</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3461983295" data-fee="8" data-name="任天堂" aria-label="播放 任天堂" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3461983295" hidden><div class="parts"><span>讨论密度<b>24.6</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>2.2</b></span><span>歌手资历<b>11.7</b></span><span>上榜热<b>12.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song top3" data-live="0" data-age="21" data-published="1795795200000" data-search="明媚的日子里 刘哲/叶霁晨"><div class="row"><div class="c-rank">3</div><div class="c-score">72.1</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3465209970" target="_blank" rel="noopener">明媚的日子里</a></div><div class="sub">刘哲/叶霁晨 · 72.1 · 发布 2026-11-28</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3465209970">分数明细</button></div><div class="c-artists artists">刘哲/叶霁晨</div><div class="c-date">2026-11-28</div><div class="c-play"><button class="play" data-id="3465209970" data-fee="8" data-name="明媚的日子里" aria-label="播放 明媚的日子里" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3465209970" hidden><div class="parts"><span>讨论密度<b>26.7</b></span><span>平台热度<b>31.0</b></span><span>评论增速<b>0.0</b></span><span>歌手资历<b>4.9</b></span><span>上榜热<b>9.5</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="22" data-published="1795708800000" data-search="心动一半 gareth.t"><div class="row"><div class="c-rank">4</div><div class="c-score">70.5</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3465201773" target="_blank" rel="noopener">心动一半</a></div><div class="sub">Gareth.T · 70.5 · 发布 2026-11-27</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3465201773">分数明细</button></div><div class="c-artists artists">Gareth.T</div><div class="c-date">2026-11-27</div><div class="c-play"><button class="play" data-id="3465201773" data-fee="8" data-name="心动一半" aria-label="播放 心动一半" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3465201773" hidden><div class="parts"><span>讨论密度<b>24.1</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>2.9</b></span><span>歌手资历<b>9.4</b></span><span>上榜热<b>12.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="22" data-published="1795708800000" data-search="25°c 万妮达vinida weng"><div class="row"><div class="c-rank">5</div><div class="c-score">68.2</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463348970" target="_blank" rel="noopener">25°C</a></div><div class="sub">万妮达Vinida Weng · 68.2 · 发布 2026-11-27</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463348970">分数明细</button></div><div class="c-artists artists">万妮达Vinida Weng</div><div class="c-date">2026-11-27</div><div class="c-play"><button class="play" data-id="3463348970" data-fee="8" data-name="25°C" aria-label="播放 25°C" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463348970" hidden><div class="parts"><span>讨论密度<b>22.3</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>4.1</b></span><span>歌手资历<b>10.8</b></span><span>上榜热<b>9.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="0" data-age="27" data-published="1795276800000" data-search="季候风1997 曾舜晞"><div class="row"><div class="c-rank">6</div><div class="c-score">67.2</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463361754" target="_blank" rel="noopener">季候风1997</a></div><div class="sub">曾舜晞 · 67.2 · 发布 2026-11-22</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463361754">分数明细</button></div><div class="c-artists artists">曾舜晞</div><div class="c-date">2026-11-22</div><div class="c-play"><button class="play" data-id="3463361754" data-fee="8" data-name="季候风1997" aria-label="播放 季候风1997" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463361754" hidden><div class="parts"><span>讨论密度<b>25.0</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>1.1</b></span><span>歌手资历<b>9.5</b></span><span>上榜热<b>9.5</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="0" data-age="20" data-published="1795881600000" data-search="相见恨早 周传雄"><div class="row"><div class="c-rank">7</div><div class="c-score">66.6</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3462918695" target="_blank" rel="noopener">相见恨早</a></div><div class="sub">周传雄 · 66.6 · 发布 2026-11-29</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3462918695">分数明细</button></div><div class="c-artists artists">周传雄</div><div class="c-date">2026-11-29</div><div class="c-play"><button class="play" data-id="3462918695" data-fee="8" data-name="相见恨早" aria-label="播放 相见恨早" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3462918695" hidden><div class="parts"><span>讨论密度<b>20.6</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.0</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>12.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="0" data-age="23" data-published="1795622400000" data-search="连理枝 礼越"><div class="row"><div class="c-rank">8</div><div class="c-score">66.6</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3465206272" target="_blank" rel="noopener">连理枝</a></div><div class="sub">礼越 · 66.6 · 发布 2026-11-26</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3465206272">分数明细</button></div><div class="c-artists artists">礼越</div><div class="c-date">2026-11-26</div><div class="c-play"><button class="play" data-id="3465206272" data-fee="8" data-name="连理枝" aria-label="播放 连理枝" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3465206272" hidden><div class="parts"><span>讨论密度<b>13.5</b></span><span>平台热度<b>29.4</b></span><span>评论增速<b>0.0</b></span><span>歌手资历<b>11.7</b></span><span>上榜热<b>12.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="29" data-published="1795104000000" data-search="city blue mili"><div class="row"><div class="c-rank">9</div><div class="c-score">65.9</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3457169400" target="_blank" rel="noopener">City Blue</a></div><div class="sub">Mili · 65.9 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3457169400">分数明细</button></div><div class="c-artists artists">Mili</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3457169400" data-fee="8" data-name="City Blue" aria-label="播放 City Blue" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3457169400" hidden><div class="parts"><span>讨论密度<b>19.1</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>1.0</b></span><span>歌手资历<b>11.8</b></span><span>上榜热<b>12.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:40 UTC</p></div></article>
+<article class="song" data-live="0" data-age="26" data-published="1795363200000" data-search="一念焚心 周深"><div class="row"><div class="c-rank">10</div><div class="c-score">61.6</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3460434893" target="_blank" rel="noopener">一念焚心</a></div><div class="sub">周深 · 61.6 · 发布 2026-11-23</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3460434893">分数明细</button></div><div class="c-artists artists">周深</div><div class="c-date">2026-11-23</div><div class="c-play"><button class="play" data-id="3460434893" data-fee="8" data-name="一念焚心" aria-label="播放 一念焚心" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3460434893" hidden><div class="parts"><span>讨论密度<b>14.9</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.8</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>12.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:41 UTC</p></div></article>
+<article class="song" data-live="1" data-age="29" data-published="1795104000000" data-search="最熟悉的陌生人 (live) 毛不易"><div class="row"><div class="c-rank">11</div><div class="c-score">61.2</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463595675" target="_blank" rel="noopener">最熟悉的陌生人 (live)</a><span class="badge">Live</span></div><div class="sub">毛不易 · 61.2 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463595675">分数明细</button></div><div class="c-artists artists">毛不易</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463595675" data-fee="8" data-name="最熟悉的陌生人 (live)" aria-label="播放 最熟悉的陌生人 (live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463595675" hidden><div class="parts"><span>讨论密度<b>27.2</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>8.1</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>9.2</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="0" data-age="28" data-published="1795190400000" data-search="成全 江辰"><div class="row"><div class="c-rank">12</div><div class="c-score">60.7</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3462903358" target="_blank" rel="noopener">成全</a></div><div class="sub">江辰 · 60.7 · 发布 2026-11-21</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3462903358">分数明细</button></div><div class="c-artists artists">江辰</div><div class="c-date">2026-11-21</div><div class="c-play"><button class="play" data-id="3462903358" data-fee="8" data-name="成全" aria-label="播放 成全" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3462903358" hidden><div class="parts"><span>讨论密度<b>28.9</b></span><span>平台热度<b>1.1</b></span><span>评论增速<b>8.9</b></span><span>歌手资历<b>9.8</b></span><span>上榜热<b>12.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="0" data-age="24" data-published="1795536000000" data-search="プアプア 東京真中"><div class="row"><div class="c-rank">13</div><div class="c-score">60.0</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3465379008" target="_blank" rel="noopener">プアプア</a></div><div class="sub">東京真中 · 60.0 · 发布 2026-11-25</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3465379008">分数明细</button></div><div class="c-artists artists">東京真中</div><div class="c-date">2026-11-25</div><div class="c-play"><button class="play" data-id="3465379008" data-fee="8" data-name="プアプア" aria-label="播放 プアプア" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3465379008" hidden><div class="parts"><span>讨论密度<b>19.1</b></span><span>平台热度<b>31.0</b></span><span>评论增速<b>0.0</b></span><span>歌手资历<b>7.5</b></span><span>上榜热<b>2.4</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="29" data-published="1795104000000" data-search="crazy for you lana del rey"><div class="row"><div class="c-rank">14</div><div class="c-score">58.7</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463216379" target="_blank" rel="noopener">Crazy For You</a></div><div class="sub">Lana Del Rey · 58.7 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463216379">分数明细</button></div><div class="c-artists artists">Lana Del Rey</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463216379" data-fee="8" data-name="Crazy For You" aria-label="播放 Crazy For You" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463216379" hidden><div class="parts"><span>讨论密度<b>15.9</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>1.0</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>7.7</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="0" data-age="28" data-published="1795190400000" data-search="到此一游 游客j6jsy"><div class="row"><div class="c-rank">15</div><div class="c-score">55.7</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463696889" target="_blank" rel="noopener">到此一游</a></div><div class="sub">游客j6jsy · 55.7 · 发布 2026-11-21</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463696889">分数明细</button></div><div class="c-artists artists">游客j6jsy</div><div class="c-date">2026-11-21</div><div class="c-play"><button class="play" data-id="3463696889" data-fee="8" data-name="到此一游" aria-label="播放 到此一游" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463696889" hidden><div class="parts"><span>讨论密度<b>15.6</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.7</b></span><span>歌手资历<b>7.5</b></span><span>上榜热<b>9.9</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="24" data-published="1795536000000" data-search="重蹈覆辙 again&amp;again (feat. 华云龙kle) 刀脚/华云龙kle"><div class="row"><div class="c-rank">16</div><div class="c-score">55.4</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464238054" target="_blank" rel="noopener">重蹈覆辙 again&amp;again (feat. 华云龙KLE)</a></div><div class="sub">刀脚/华云龙KLE · 55.4 · 发布 2026-11-25</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464238054">分数明细</button></div><div class="c-artists artists">刀脚/华云龙KLE</div><div class="c-date">2026-11-25</div><div class="c-play"><button class="play" data-id="3464238054" data-fee="8" data-name="重蹈覆辙 again&amp;again (feat. 华云龙KLE)" aria-label="播放 重蹈覆辙 again&amp;again (feat. 华云龙KLE)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464238054" hidden><div class="parts"><span>讨论密度<b>14.5</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.9</b></span><span>歌手资历<b>9.1</b></span><span>上榜热<b>9.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="18" data-published="1796054400000" data-search="k21 cypher: 饶舌歌 蛋堡/国蛋/葛仲珊/李英宏/leo王/春艳/李权哲/puzzleman/dj mr.gin/陳嫺靜/赵翊帆/方品融"><div class="row"><div class="c-rank">17</div><div class="c-score">55.4</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464739759" target="_blank" rel="noopener">K21 Cypher: 饶舌歌</a></div><div class="sub">蛋堡/国蛋/葛仲珊/李英宏/Leo王/春艳/李权哲/PUZZLEMAN/DJ MR.GIN/陳嫺靜/赵翊帆/方品融 · 55.4 · 发布 2026-12-01</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464739759">分数明细</button></div><div class="c-artists artists">蛋堡/国蛋/葛仲珊/李英宏/Leo王/春艳/李权哲/PUZZLEMAN/DJ MR.GIN/陳嫺靜/赵翊帆/方品融</div><div class="c-date">2026-12-01</div><div class="c-play"><button class="play" data-id="3464739759" data-fee="8" data-name="K21 Cypher: 饶舌歌" aria-label="播放 K21 Cypher: 饶舌歌" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464739759" hidden><div class="parts"><span>讨论密度<b>20.1</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>4.0</b></span><span>歌手资历<b>9.3</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="24" data-published="1795579620000" data-search="晚风 鹿晗"><div class="row"><div class="c-rank">18</div><div class="c-score">55.4</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464778163" target="_blank" rel="noopener">晚风</a></div><div class="sub">鹿晗 · 55.4 · 发布 2026-11-25</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464778163">分数明细</button></div><div class="c-artists artists">鹿晗</div><div class="c-date">2026-11-25</div><div class="c-play"><button class="play" data-id="3464778163" data-fee="8" data-name="晚风" aria-label="播放 晚风" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464778163" hidden><div class="parts"><span>讨论密度<b>22.4</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.6</b></span><span>歌手资历<b>10.5</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="24" data-published="1795536000000" data-search="钱没得，命一条 (feat. 雾都l4wudu &amp; 王齐铭watchme) 刀脚/王齐铭watchme/雾都l4wudu"><div class="row"><div class="c-rank">19</div><div class="c-score">54.5</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464238887" target="_blank" rel="noopener">钱没得，命一条 (feat. 雾都L4WUDU &amp; 王齐铭WatchMe)</a></div><div class="sub">刀脚/王齐铭WatchMe/雾都L4WUDU · 54.5 · 发布 2026-11-25</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464238887">分数明细</button></div><div class="c-artists artists">刀脚/王齐铭WatchMe/雾都L4WUDU</div><div class="c-date">2026-11-25</div><div class="c-play"><button class="play" data-id="3464238887" data-fee="8" data-name="钱没得，命一条 (feat. 雾都L4WUDU &amp; 王齐铭WatchMe)" aria-label="播放 钱没得，命一条 (feat. 雾都L4WUDU &amp; 王齐铭WatchMe)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464238887" hidden><div class="parts"><span>讨论密度<b>15.9</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.2</b></span><span>歌手资历<b>9.1</b></span><span>上榜热<b>7.3</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="1" data-age="29" data-published="1795104000000" data-search="如果我拥有一座花园 (live) 刘宇宁"><div class="row"><div class="c-rank">20</div><div class="c-score">54.4</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463213361" target="_blank" rel="noopener">如果我拥有一座花园 (Live)</a><span class="badge">Live</span></div><div class="sub">刘宇宁 · 54.4 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463213361">分数明细</button></div><div class="c-artists artists">刘宇宁</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463213361" data-fee="8" data-name="如果我拥有一座花园 (Live)" aria-label="播放 如果我拥有一座花园 (Live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463213361" hidden><div class="parts"><span>讨论密度<b>26.4</b></span><span>平台热度<b>20.9</b></span><span>评论增速<b>0.3</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>10.1</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="0" data-age="29" data-published="1795104000000" data-search="miss me (orchestral) keshi"><div class="row"><div class="c-rank">21</div><div class="c-score">54.4</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463482063" target="_blank" rel="noopener">MISS ME (Orchestral)</a></div><div class="sub">keshi · 54.4 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463482063">分数明细</button></div><div class="c-artists artists">keshi</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463482063" data-fee="8" data-name="MISS ME (Orchestral)" aria-label="播放 MISS ME (Orchestral)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463482063" hidden><div class="parts"><span>讨论密度<b>9.6</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.0</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>10.8</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="1" data-age="29" data-published="1795104000000" data-search="污点证人 (live) 薛之谦"><div class="row"><div class="c-rank">22</div><div class="c-score">54.3</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463213367" target="_blank" rel="noopener">污点证人 (Live)</a><span class="badge">Live</span></div><div class="sub">薛之谦 · 54.3 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463213367">分数明细</button></div><div class="c-artists artists">薛之谦</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463213367" data-fee="8" data-name="污点证人 (Live)" aria-label="播放 污点证人 (Live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463213367" hidden><div class="parts"><span>讨论密度<b>21.7</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>2.9</b></span><span>歌手资历<b>11.1</b></span><span>上榜热<b>12.0</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="1" data-age="22" data-published="1795708800000" data-search="临时角色 (live) 刘宇宁"><div class="row"><div class="c-rank">23</div><div class="c-score">54.2</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3465152295" target="_blank" rel="noopener">临时角色 (Live)</a><span class="badge">Live</span></div><div class="sub">刘宇宁 · 54.2 · 发布 2026-11-27</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3465152295">分数明细</button></div><div class="c-artists artists">刘宇宁</div><div class="c-date">2026-11-27</div><div class="c-play"><button class="play" data-id="3465152295" data-fee="8" data-name="临时角色 (Live)" aria-label="播放 临时角色 (Live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3465152295" hidden><div class="parts"><span>讨论密度<b>26.6</b></span><span>平台热度<b>20.9</b></span><span>评论增速<b>0.0</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>9.9</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="29" data-published="1795104000000" data-search="go easy dua lipa"><div class="row"><div class="c-rank">24</div><div class="c-score">54.1</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463218072" target="_blank" rel="noopener">Go Easy</a></div><div class="sub">Dua Lipa · 54.1 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463218072">分数明细</button></div><div class="c-artists artists">Dua Lipa</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463218072" data-fee="8" data-name="Go Easy" aria-label="播放 Go Easy" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463218072" hidden><div class="parts"><span>讨论密度<b>12.6</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>1.9</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>5.6</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="0" data-age="22" data-published="1795708800000" data-search="no more cry 黄丽玲/陈势安"><div class="row"><div class="c-rank">25</div><div class="c-score">54.0</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3462519514" target="_blank" rel="noopener">No More Cry</a></div><div class="sub">黄丽玲/陈势安 · 54.0 · 发布 2026-11-27</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3462519514">分数明细</button></div><div class="c-artists artists">黄丽玲/陈势安</div><div class="c-date">2026-11-27</div><div class="c-play"><button class="play" data-id="3462519514" data-fee="8" data-name="No More Cry" aria-label="播放 No More Cry" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3462519514" hidden><div class="parts"><span>讨论密度<b>10.1</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.1</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>9.7</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="0" data-age="24" data-published="1795536000000" data-search="我们这一代人 刀脚"><div class="row"><div class="c-rank">26</div><div class="c-score">52.9</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464238892" target="_blank" rel="noopener">我们这一代人</a></div><div class="sub">刀脚 · 52.9 · 发布 2026-11-25</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464238892">分数明细</button></div><div class="c-artists artists">刀脚</div><div class="c-date">2026-11-25</div><div class="c-play"><button class="play" data-id="3464238892" data-fee="8" data-name="我们这一代人" aria-label="播放 我们这一代人" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464238892" hidden><div class="parts"><span>讨论密度<b>12.8</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.1</b></span><span>歌手资历<b>9.1</b></span><span>上榜热<b>9.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="28" data-published="1795190400000" data-search="落幕曲 银河小鱼"><div class="row"><div class="c-rank">27</div><div class="c-score">52.8</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3462645337" target="_blank" rel="noopener">落幕曲</a></div><div class="sub">银河小鱼 · 52.8 · 发布 2026-11-21</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3462645337">分数明细</button></div><div class="c-artists artists">银河小鱼</div><div class="c-date">2026-11-21</div><div class="c-play"><button class="play" data-id="3462645337" data-fee="8" data-name="落幕曲" aria-label="播放 落幕曲" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3462645337" hidden><div class="parts"><span>讨论密度<b>18.4</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>4.5</b></span><span>歌手资历<b>7.9</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="0" data-age="29" data-published="1795104000000" data-search="once upon a christmas eve anson seabra"><div class="row"><div class="c-rank">28</div><div class="c-score">52.6</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3459758362" target="_blank" rel="noopener">Once Upon a Christmas Eve</a></div><div class="sub">Anson Seabra · 52.6 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3459758362">分数明细</button></div><div class="c-artists artists">Anson Seabra</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3459758362" data-fee="8" data-name="Once Upon a Christmas Eve" aria-label="播放 Once Upon a Christmas Eve" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3459758362" hidden><div class="parts"><span>讨论密度<b>10.9</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.5</b></span><span>歌手资历<b>11.1</b></span><span>上榜热<b>8.1</b></span></div><p class="data-age">本曲采集：2026-12-19 06:41 UTC</p></div></article>
+<article class="song" data-live="0" data-age="24" data-published="1795536000000" data-search="恋爱脑中 阿肆/tizzyt"><div class="row"><div class="c-rank">29</div><div class="c-score">51.8</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463327131" target="_blank" rel="noopener">恋爱脑中</a></div><div class="sub">阿肆/TizzyT · 51.8 · 发布 2026-11-25</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463327131">分数明细</button></div><div class="c-artists artists">阿肆/TizzyT</div><div class="c-date">2026-11-25</div><div class="c-play"><button class="play" data-id="3463327131" data-fee="8" data-name="恋爱脑中" aria-label="播放 恋爱脑中" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463327131" hidden><div class="parts"><span>讨论密度<b>17.0</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.5</b></span><span>歌手资历<b>9.8</b></span><span>上榜热<b>2.4</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="0" data-age="28" data-published="1795190400000" data-search="坏天气 游客j6jsy"><div class="row"><div class="c-rank">30</div><div class="c-score">51.4</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463698091" target="_blank" rel="noopener">坏天气</a></div><div class="sub">游客j6jsy · 51.4 · 发布 2026-11-21</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463698091">分数明细</button></div><div class="c-artists artists">游客j6jsy</div><div class="c-date">2026-11-21</div><div class="c-play"><button class="play" data-id="3463698091" data-fee="8" data-name="坏天气" aria-label="播放 坏天气" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463698091" hidden><div class="parts"><span>讨论密度<b>13.5</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>1.2</b></span><span>歌手资历<b>7.5</b></span><span>上榜热<b>7.3</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="1" data-age="22" data-published="1795708800000" data-search="开口前 (live) 容祖儿/薛之谦/周深/刘宇宁/黄子弘凡/希林娜依高/陈立农/喻言/蒋敦豪/王一珩onesd/r.e.d"><div class="row"><div class="c-rank">31</div><div class="c-score">51.4</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3465152292" target="_blank" rel="noopener">开口前 (Live)</a><span class="badge">Live</span></div><div class="sub">容祖儿/薛之谦/周深/刘宇宁/黄子弘凡/希林娜依高/陈立农/喻言/蒋敦豪/王一珩OneSD/R.E.D · 51.4 · 发布 2026-11-27</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3465152292">分数明细</button></div><div class="c-artists artists">容祖儿/薛之谦/周深/刘宇宁/黄子弘凡/希林娜依高/陈立农/喻言/蒋敦豪/王一珩OneSD/R.E.D</div><div class="c-date">2026-11-27</div><div class="c-play"><button class="play" data-id="3465152292" data-fee="8" data-name="开口前 (Live)" aria-label="播放 开口前 (Live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3465152292" hidden><div class="parts"><span>讨论密度<b>17.4</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>2.5</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>12.0</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="28" data-published="1795190400000" data-search="about you 游客j6jsy"><div class="row"><div class="c-rank">32</div><div class="c-score">51.2</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463697362" target="_blank" rel="noopener">About you</a></div><div class="sub">游客j6jsy · 51.2 · 发布 2026-11-21</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463697362">分数明细</button></div><div class="c-artists artists">游客j6jsy</div><div class="c-date">2026-11-21</div><div class="c-play"><button class="play" data-id="3463697362" data-fee="8" data-name="About you" aria-label="播放 About you" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463697362" hidden><div class="parts"><span>讨论密度<b>10.9</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.9</b></span><span>歌手资历<b>7.6</b></span><span>上榜热<b>9.9</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="24" data-published="1795536000000" data-search="intentions 宇多田ヒカル"><div class="row"><div class="c-rank">33</div><div class="c-score">49.9</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3456892236" target="_blank" rel="noopener">Intentions</a></div><div class="sub">宇多田ヒカル · 49.9 · 发布 2026-11-25</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3456892236">分数明细</button></div><div class="c-artists artists">宇多田ヒカル</div><div class="c-date">2026-11-25</div><div class="c-play"><button class="play" data-id="3456892236" data-fee="8" data-name="Intentions" aria-label="播放 Intentions" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3456892236" hidden><div class="parts"><span>讨论密度<b>15.5</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.4</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:40 UTC</p></div></article>
+<article class="song" data-live="0" data-age="26" data-published="1795363200000" data-search="我将奔向世界尽头爱你 张卓尔"><div class="row"><div class="c-rank">34</div><div class="c-score">49.2</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464380904" target="_blank" rel="noopener">我将奔向世界尽头爱你</a></div><div class="sub">张卓尔 · 49.2 · 发布 2026-11-23</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464380904">分数明细</button></div><div class="c-artists artists">张卓尔</div><div class="c-date">2026-11-23</div><div class="c-play"><button class="play" data-id="3464380904" data-fee="8" data-name="我将奔向世界尽头爱你" aria-label="播放 我将奔向世界尽头爱你" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464380904" hidden><div class="parts"><span>讨论密度<b>19.9</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.2</b></span><span>歌手资历<b>7.1</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="25" data-published="1795449600000" data-search="无人知晓的我 周兴哲"><div class="row"><div class="c-rank">35</div><div class="c-score">47.7</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464724982" target="_blank" rel="noopener">无人知晓的我</a></div><div class="sub">周兴哲 · 47.7 · 发布 2026-11-24</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464724982">分数明细</button></div><div class="c-artists artists">周兴哲</div><div class="c-date">2026-11-24</div><div class="c-play"><button class="play" data-id="3464724982" data-fee="8" data-name="无人知晓的我" aria-label="播放 无人知晓的我" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464724982" hidden><div class="parts"><span>讨论密度<b>15.2</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.1</b></span><span>歌手资历<b>10.3</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="26" data-published="1795338435000" data-search="荒诞乐园 zt"><div class="row"><div class="c-rank">36</div><div class="c-score">47.5</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464445125" target="_blank" rel="noopener">荒诞乐园</a></div><div class="sub">ZT · 47.5 · 发布 2026-11-22</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464445125">分数明细</button></div><div class="c-artists artists">ZT</div><div class="c-date">2026-11-22</div><div class="c-play"><button class="play" data-id="3464445125" data-fee="8" data-name="荒诞乐园" aria-label="播放 荒诞乐园" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464445125" hidden><div class="parts"><span>讨论密度<b>10.2</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>2.7</b></span><span>歌手资历<b>4.5</b></span><span>上榜热<b>8.1</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="1" data-age="29" data-published="1795104000000" data-search="狂流 (live) 陈楚生"><div class="row"><div class="c-rank">37</div><div class="c-score">47.3</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463593765" target="_blank" rel="noopener">狂流 (live)</a><span class="badge">Live</span></div><div class="sub">陈楚生 · 47.3 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463593765">分数明细</button></div><div class="c-artists artists">陈楚生</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463593765" data-fee="8" data-name="狂流 (live)" aria-label="播放 狂流 (live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463593765" hidden><div class="parts"><span>讨论密度<b>22.8</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.1</b></span><span>歌手资历<b>11.9</b></span><span>上榜热<b>3.8</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="1" data-age="22" data-published="1795708800000" data-search="梦游记 (live) 周深"><div class="row"><div class="c-rank">38</div><div class="c-score">47.3</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3465153156" target="_blank" rel="noopener">梦游记 (Live)</a><span class="badge">Live</span></div><div class="sub">周深 · 47.3 · 发布 2026-11-27</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3465153156">分数明细</button></div><div class="c-artists artists">周深</div><div class="c-date">2026-11-27</div><div class="c-play"><button class="play" data-id="3465153156" data-fee="8" data-name="梦游记 (Live)" aria-label="播放 梦游记 (Live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3465153156" hidden><div class="parts"><span>讨论密度<b>15.3</b></span><span>平台热度<b>20.9</b></span><span>评论增速<b>0.4</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>12.0</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="1" data-age="29" data-published="1795104000000" data-search="老牛 (live) 周深"><div class="row"><div class="c-rank">39</div><div class="c-score">47.1</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463214097" target="_blank" rel="noopener">老牛 (Live)</a><span class="badge">Live</span></div><div class="sub">周深 · 47.1 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463214097">分数明细</button></div><div class="c-artists artists">周深</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463214097" data-fee="8" data-name="老牛 (Live)" aria-label="播放 老牛 (Live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463214097" hidden><div class="parts"><span>讨论密度<b>14.7</b></span><span>平台热度<b>20.9</b></span><span>评论增速<b>0.8</b></span><span>歌手资历<b>12.0</b></span><span>上榜热<b>12.0</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="1" data-age="29" data-published="1795104000000" data-search="如果我拥有一座花园 (live) 黄子弘凡"><div class="row"><div class="c-rank">40</div><div class="c-score">46.3</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463213362" target="_blank" rel="noopener">如果我拥有一座花园 (Live)</a><span class="badge">Live</span></div><div class="sub">黄子弘凡 · 46.3 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463213362">分数明细</button></div><div class="c-artists artists">黄子弘凡</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463213362" data-fee="8" data-name="如果我拥有一座花园 (Live)" aria-label="播放 如果我拥有一座花园 (Live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463213362" hidden><div class="parts"><span>讨论密度<b>14.1</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.0</b></span><span>歌手资历<b>11.9</b></span><span>上榜热<b>11.4</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="1" data-age="22" data-published="1795708800000" data-search="富有 (live) 黄子弘凡"><div class="row"><div class="c-rank">41</div><div class="c-score">45.7</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3465152293" target="_blank" rel="noopener">富有 (Live)</a><span class="badge">Live</span></div><div class="sub">黄子弘凡 · 45.7 · 发布 2026-11-27</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3465152293">分数明细</button></div><div class="c-artists artists">黄子弘凡</div><div class="c-date">2026-11-27</div><div class="c-play"><button class="play" data-id="3465152293" data-fee="8" data-name="富有 (Live)" aria-label="播放 富有 (Live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3465152293" hidden><div class="parts"><span>讨论密度<b>13.3</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.1</b></span><span>歌手资历<b>11.9</b></span><span>上榜热<b>11.3</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="21" data-published="1795795200000" data-search="no stay t-chenxi/puer"><div class="row"><div class="c-rank">42</div><div class="c-score">45.6</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464991452" target="_blank" rel="noopener">No stay</a></div><div class="sub">T-Chenxi/Puer · 45.6 · 发布 2026-11-28</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464991452">分数明细</button></div><div class="c-artists artists">T-Chenxi/Puer</div><div class="c-date">2026-11-28</div><div class="c-play"><button class="play" data-id="3464991452" data-fee="8" data-name="No stay" aria-label="播放 No stay" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464991452" hidden><div class="parts"><span>讨论密度<b>10.2</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.2</b></span><span>歌手资历<b>10.8</b></span><span>上榜热<b>2.4</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="26" data-published="1795363200000" data-search="alegria (deep house) black"><div class="row"><div class="c-rank">43</div><div class="c-score">45.4</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464793285" target="_blank" rel="noopener">Alegria (Deep House)</a></div><div class="sub">Black · 45.4 · 发布 2026-11-23</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464793285">分数明细</button></div><div class="c-artists artists">Black</div><div class="c-date">2026-11-23</div><div class="c-play"><button class="play" data-id="3464793285" data-fee="8" data-name="Alegria (Deep House)" aria-label="播放 Alegria (Deep House)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464793285" hidden><div class="parts"><span>讨论密度<b>8.9</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.5</b></span><span>歌手资历<b>11.6</b></span><span>上榜热<b>2.4</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="29" data-published="1795104000000" data-search="insecurities bxkq/dj mietra"><div class="row"><div class="c-rank">44</div><div class="c-score">44.8</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3462241583" target="_blank" rel="noopener">INSECURITIES</a></div><div class="sub">bxkq/DJ MIETRA · 44.8 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3462241583">分数明细</button></div><div class="c-artists artists">bxkq/DJ MIETRA</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3462241583" data-fee="8" data-name="INSECURITIES" aria-label="播放 INSECURITIES" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3462241583" hidden><div class="parts"><span>讨论密度<b>9.9</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>1.1</b></span><span>歌手资历<b>11.8</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="0" data-age="29" data-published="1795104000000" data-search="1% 汉堡黄"><div class="row"><div class="c-rank">45</div><div class="c-score">44.8</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3462496059" target="_blank" rel="noopener">1%</a></div><div class="sub">汉堡黄 · 44.8 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3462496059">分数明细</button></div><div class="c-artists artists">汉堡黄</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3462496059" data-fee="8" data-name="1%" aria-label="播放 1%" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3462496059" hidden><div class="parts"><span>讨论密度<b>14.9</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.1</b></span><span>歌手资历<b>7.8</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song" data-live="1" data-age="29" data-published="1795104000000" data-search="回声 (live) 曾沛慈"><div class="row"><div class="c-rank">46</div><div class="c-score">44.6</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463595689" target="_blank" rel="noopener">回声 (live)</a><span class="badge">Live</span></div><div class="sub">曾沛慈 · 44.6 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463595689">分数明细</button></div><div class="c-artists artists">曾沛慈</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463595689" data-fee="8" data-name="回声 (live)" aria-label="播放 回声 (live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463595689" hidden><div class="parts"><span>讨论密度<b>21.5</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>4.4</b></span><span>歌手资历<b>9.3</b></span><span>上榜热<b>0.0</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="29" data-published="1795104000000" data-search="走你 肖白_"><div class="row"><div class="c-rank">47</div><div class="c-score">44.4</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463698206" target="_blank" rel="noopener">走你</a></div><div class="sub">肖白_ · 44.4 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463698206">分数明细</button></div><div class="c-artists artists">肖白_</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463698206" data-fee="8" data-name="走你" aria-label="播放 走你" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463698206" hidden><div class="parts"><span>讨论密度<b>13.4</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>1.6</b></span><span>歌手资历<b>7.4</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="26" data-published="1795363200000" data-search="白日梦醒 周太初"><div class="row"><div class="c-rank">48</div><div class="c-score">44.4</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464770835" target="_blank" rel="noopener">白日梦醒</a></div><div class="sub">周太初 · 44.4 · 发布 2026-11-23</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464770835">分数明细</button></div><div class="c-artists artists">周太初</div><div class="c-date">2026-11-23</div><div class="c-play"><button class="play" data-id="3464770835" data-fee="8" data-name="白日梦醒" aria-label="播放 白日梦醒" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464770835" hidden><div class="parts"><span>讨论密度<b>14.4</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>2.4</b></span><span>歌手资历<b>5.5</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="19" data-published="1795968000000" data-search="一个夏天我们相拥在雨中 软柿子乐队（soft persimmon）"><div class="row"><div class="c-rank">49</div><div class="c-score">43.3</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464722321" target="_blank" rel="noopener">一个夏天我们相拥在雨中</a></div><div class="sub">软柿子乐队（Soft Persimmon） · 43.3 · 发布 2026-11-30</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464722321">分数明细</button></div><div class="c-artists artists">软柿子乐队（Soft Persimmon）</div><div class="c-date">2026-11-30</div><div class="c-play"><button class="play" data-id="3464722321" data-fee="8" data-name="一个夏天我们相拥在雨中" aria-label="播放 一个夏天我们相拥在雨中" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464722321" hidden><div class="parts"><span>讨论密度<b>9.4</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.2</b></span><span>歌手资历<b>7.8</b></span><span>上榜热<b>3.8</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song" data-live="0" data-age="27" data-published="1795276800000" data-search="stop running 落日飞车"><div class="row"><div class="c-rank">50</div><div class="c-score">42.9</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463686513" target="_blank" rel="noopener">Stop Running</a></div><div class="sub">落日飞车 · 42.9 · 发布 2026-11-22</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463686513">分数明细</button></div><div class="c-artists artists">落日飞车</div><div class="c-date">2026-11-22</div><div class="c-play"><button class="play" data-id="3463686513" data-fee="0" data-name="Stop Running" aria-label="播放 Stop Running" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463686513" hidden><div class="parts"><span>讨论密度<b>11.0</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.3</b></span><span>歌手资历<b>9.5</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song hidden" data-live="0" data-age="28" data-published="1795190400000" data-search="机器铃 砍菜刀 张卫"><div class="row"><div class="c-rank">51</div><div class="c-score">42.1</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463681075" target="_blank" rel="noopener">机器铃 砍菜刀</a><span class="badge vip">VIP</span></div><div class="sub">张卫 · 42.1 · 发布 2026-11-21</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463681075">分数明细</button></div><div class="c-artists artists">张卫</div><div class="c-date">2026-11-21</div><div class="c-play"><button class="play" data-id="3463681075" data-fee="1" data-name="机器铃 砍菜刀" aria-label="播放 机器铃 砍菜刀" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463681075" hidden><div class="parts"><span>讨论密度<b>11.4</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.4</b></span><span>歌手资历<b>8.3</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song hidden" data-live="0" data-age="29" data-published="1795104000000" data-search="narcissist tommy richman/viuta"><div class="row"><div class="c-rank">52</div><div class="c-score">40.9</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463445685" target="_blank" rel="noopener">Narcissist</a></div><div class="sub">Tommy Richman/Viuta · 40.9 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463445685">分数明细</button></div><div class="c-artists artists">Tommy Richman/Viuta</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463445685" data-fee="8" data-name="Narcissist" aria-label="播放 Narcissist" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463445685" hidden><div class="parts"><span>讨论密度<b>8.0</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.5</b></span><span>歌手资历<b>10.4</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song hidden" data-live="1" data-age="29" data-published="1795104000000" data-search="love love love (live) 刘耀文"><div class="row"><div class="c-rank">53</div><div class="c-score">40.3</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463596854" target="_blank" rel="noopener">Love Love Love (live)</a><span class="badge">Live</span></div><div class="sub">刘耀文 · 40.3 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463596854">分数明细</button></div><div class="c-artists artists">刘耀文</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463596854" data-fee="8" data-name="Love Love Love (live)" aria-label="播放 Love Love Love (live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463596854" hidden><div class="parts"><span>讨论密度<b>16.1</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.5</b></span><span>歌手资历<b>9.2</b></span><span>上榜热<b>3.8</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song hidden" data-live="0" data-age="26" data-published="1795363200000" data-search="真心话 悲哀罐头"><div class="row"><div class="c-rank">54</div><div class="c-score">39.7</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464785133" target="_blank" rel="noopener">真心话</a></div><div class="sub">悲哀罐头 · 39.7 · 发布 2026-11-23</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464785133">分数明细</button></div><div class="c-artists artists">悲哀罐头</div><div class="c-date">2026-11-23</div><div class="c-play"><button class="play" data-id="3464785133" data-fee="8" data-name="真心话" aria-label="播放 真心话" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464785133" hidden><div class="parts"><span>讨论密度<b>13.0</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.2</b></span><span>歌手资历<b>4.5</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song hidden" data-live="0" data-age="29" data-published="1795104000000" data-search="pale moonlight 宋骏宇/s1ent"><div class="row"><div class="c-rank">55</div><div class="c-score">39.4</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463691189" target="_blank" rel="noopener">Pale Moonlight</a></div><div class="sub">宋骏宇/S1ent · 39.4 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463691189">分数明细</button></div><div class="c-artists artists">宋骏宇/S1ent</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463691189" data-fee="8" data-name="Pale Moonlight" aria-label="播放 Pale Moonlight" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463691189" hidden><div class="parts"><span>讨论密度<b>14.5</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.8</b></span><span>歌手资历<b>2.1</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song hidden" data-live="0" data-age="26" data-published="1795363200000" data-search="photobooth(大头贴) foldroom"><div class="row"><div class="c-rank">56</div><div class="c-score">39.1</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3464774188" target="_blank" rel="noopener">PhotoBooth(大头贴)</a><span class="badge vip">VIP</span></div><div class="sub">FOLDROOM · 39.1 · 发布 2026-11-23</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3464774188">分数明细</button></div><div class="c-artists artists">FOLDROOM</div><div class="c-date">2026-11-23</div><div class="c-play"><button class="play" data-id="3464774188" data-fee="1" data-name="PhotoBooth(大头贴)" aria-label="播放 PhotoBooth(大头贴)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3464774188" hidden><div class="parts"><span>讨论密度<b>12.7</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.8</b></span><span>歌手资历<b>3.7</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song hidden" data-live="0" data-age="25" data-published="1795449600000" data-search="酒千盅 憾无穷 瀚无穷"><div class="row"><div class="c-rank">57</div><div class="c-score">38.3</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3465069088" target="_blank" rel="noopener">酒千盅 憾无穷</a></div><div class="sub">瀚无穷 · 38.3 · 发布 2026-11-24</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3465069088">分数明细</button></div><div class="c-artists artists">瀚无穷</div><div class="c-date">2026-11-24</div><div class="c-play"><button class="play" data-id="3465069088" data-fee="8" data-name="酒千盅 憾无穷" aria-label="播放 酒千盅 憾无穷" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3465069088" hidden><div class="parts"><span>讨论密度<b>9.7</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>1.3</b></span><span>歌手资历<b>5.4</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song hidden" data-live="0" data-age="24" data-published="1795536000000" data-search="疯凉话（小孩呀你要听话） 雪落花"><div class="row"><div class="c-rank">58</div><div class="c-score">36.3</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463768521" target="_blank" rel="noopener">疯凉话（小孩呀你要听话）</a></div><div class="sub">雪落花 · 36.3 · 发布 2026-11-25</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463768521">分数明细</button></div><div class="c-artists artists">雪落花</div><div class="c-date">2026-11-25</div><div class="c-play"><button class="play" data-id="3463768521" data-fee="8" data-name="疯凉话（小孩呀你要听话）" aria-label="播放 疯凉话（小孩呀你要听话）" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463768521" hidden><div class="parts"><span>讨论密度<b>9.4</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>1.0</b></span><span>歌手资历<b>3.9</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song hidden" data-live="0" data-age="28" data-published="1795190400000" data-search="《爱笑的天使》20周年合唱版 李嫣/窦靖童/王菲"><div class="row"><div class="c-rank">59</div><div class="c-score">35.6</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463602387" target="_blank" rel="noopener">《爱笑的天使》20周年合唱版</a></div><div class="sub">李嫣/窦靖童/王菲 · 35.6 · 发布 2026-11-21</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463602387">分数明细</button></div><div class="c-artists artists">李嫣/窦靖童/王菲</div><div class="c-date">2026-11-21</div><div class="c-play"><button class="play" data-id="3463602387" data-fee="0" data-name="《爱笑的天使》20周年合唱版" aria-label="播放 《爱笑的天使》20周年合唱版" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463602387" hidden><div class="parts"><span>讨论密度<b>20.6</b></span><span>平台热度<b>1.1</b></span><span>评论增速<b>0.5</b></span><span>歌手资历<b>9.5</b></span><span>上榜热<b>3.8</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+<article class="song hidden" data-live="1" data-age="29" data-published="1795104000000" data-search="呱呱 (live) 蒋敦豪/王一珩onesd"><div class="row"><div class="c-rank">60</div><div class="c-score">34.4</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463214106" target="_blank" rel="noopener">呱呱 (Live)</a><span class="badge">Live</span></div><div class="sub">蒋敦豪/王一珩OneSD · 34.4 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463214106">分数明细</button></div><div class="c-artists artists">蒋敦豪/王一珩OneSD</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463214106" data-fee="8" data-name="呱呱 (Live)" aria-label="播放 呱呱 (Live)" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463214106" hidden><div class="parts"><span>讨论密度<b>12.0</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.0</b></span><span>歌手资历<b>10.1</b></span><span>上榜热<b>0.0</b></span><span>Live 降权<b>×0.78</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song hidden" data-live="0" data-age="29" data-published="1795104000000" data-search="my friends 离子火花 (ionic spark)/金铲铲之战"><div class="row"><div class="c-rank">61</div><div class="c-score">32.8</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3462528212" target="_blank" rel="noopener">My Friends</a></div><div class="sub">离子火花 (Ionic Spark)/金铲铲之战 · 32.8 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3462528212">分数明细</button></div><div class="c-artists artists">离子火花 (Ionic Spark)/金铲铲之战</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3462528212" data-fee="8" data-name="My Friends" aria-label="播放 My Friends" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3462528212" hidden><div class="parts"><span>讨论密度<b>7.0</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.4</b></span><span>歌手资历<b>3.4</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:42 UTC</p></div></article>
+<article class="song hidden" data-live="0" data-age="29" data-published="1795104000000" data-search="白日梦醒 莫文文"><div class="row"><div class="c-rank">62</div><div class="c-score">30.1</div><div class="c-song"><div class="name"><a href="https://music.163.com/song?id=3463673291" target="_blank" rel="noopener">白日梦醒</a></div><div class="sub">莫文文 · 30.1 · 发布 2026-11-20</div><button class="details-toggle" type="button" aria-expanded="false" aria-controls="detail-3463673291">分数明细</button></div><div class="c-artists artists">莫文文</div><div class="c-date">2026-11-20</div><div class="c-play"><button class="play" data-id="3463673291" data-fee="8" data-name="白日梦醒" aria-label="播放 白日梦醒" aria-pressed="false" title="本页播放">▶</button></div></div><div class="detail" id="detail-3463673291" hidden><div class="parts"><span>讨论密度<b>7.7</b></span><span>平台热度<b>22.0</b></span><span>评论增速<b>0.4</b></span><span>歌手资历<b>0.0</b></span><span>上榜热<b>0.0</b></span></div><p class="data-age">本曲采集：2026-12-19 06:43 UTC</p></div></article>
+  <p id="empty-state" hidden>没有符合条件的歌曲，请调整筛选或搜索条件。</p>
+</div>
+<noscript>启用 JavaScript 可使用搜索、筛选、分数明细和页内试听；歌曲链接仍可直接打开。</noscript>
+<div class="foot">
+  分数 0-100，启发式 heuristic-v2（讨论密度 36% + 平台热度 22% + 评论增速 18% + 歌手资历 12% + 上榜热 12%；Live/翻唱 ×0.78）。
+  点 ▶ 在本页播放，点歌曲行可看分数构成。仅个人研究用途，数据归网易云音乐所有。
+  分数用于研究排序，不代表未来走红概率。项目：<a href="https://github.com/jliushi/ncm-song-scorer">ncm-song-scorer</a>
+</div>
+</div>
+<script type="application/json" id="ranking-config">{"playApi": "https://ncm-scorer-play.2383566697.workers.dev/", "top": 50, "dataAt": 1797662615}</script>
+<script>// Embedded by build_site.py so the published page remains a single static file.
+(() => {
+  const config = JSON.parse(document.getElementById('ranking-config').textContent);
+  const box = document.getElementById('player-box');
+  const player = box.querySelector('audio');
+  const title = box.querySelector('.play-title');
+  const hint = box.querySelector('.play-hint');
+  const official = box.querySelector('.official');
+  let generation = 0, request = null, current = null, timer = null;
+  function stop() {
+    generation++;
+    request?.abort();
+    request = null;
+    clearTimeout(timer);
+    player.onerror = player.onplaying = null;
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+    document.querySelectorAll('button.play').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  }
+  function playSong(button) {
+    stop();
+    const token = generation;
+    const id = button.dataset.id;
+    current = id;
+    box.hidden = false;
+    title.textContent = button.dataset.name || `歌曲 ${id}`;
+    official.href = `https://music.163.com/song?id=${encodeURIComponent(id)}`;
+    button.setAttribute('aria-pressed', 'true');
+    hint.textContent = '正在加载试听…';
+    player.hidden = false;
+    const valid = () => token === generation;
+    const fail = () => {
+      if (!valid()) return;
+      clearTimeout(timer);
+      player.onerror = null;
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
+      player.hidden = true;
+      hint.textContent = '暂时无法页内试听，可能受版权、会员或网络限制。可重试或前往网易云。';
+      document.querySelectorAll('button.play').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    };
+    function audio(url, fallback) {
+      if (!valid()) return;
+      clearTimeout(timer);
+      let finished = false;
+      const onFail = () => {
+        if (!valid() || finished) return;
+        finished = true;
+        clearTimeout(timer);
+        player.onerror = null;
+        fallback();
+      };
+      player.onerror = onFail;
+      player.onplaying = () => {
+        if (!valid()) return;
+        clearTimeout(timer);
+        hint.textContent = '正在试听；完整播放以网易云版权及账号权限为准。';
+      };
+      timer = setTimeout(onFail, 12000);
+      player.src = url;
+      const pending = player.play();
+      pending?.catch(err => {
+        if (!valid()) return;
+        if (err.name === 'NotAllowedError') {
+          clearTimeout(timer);
+          hint.textContent = '浏览器暂停了自动播放，请点播放器的播放按钮。';
+        } else if (err.name !== 'AbortError') onFail();
+      });
+    }
+    async function fallback() {
+      if (!valid()) return;
+      if (!config.playApi) { fail(); return; }
+      hint.textContent = '正在获取备用试听地址…';
+      const controller = new AbortController();
+      request = controller;
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        const endpoint = new URL(config.playApi);
+        if (endpoint.protocol !== 'https:') throw new Error('Unsafe endpoint');
+        endpoint.searchParams.set('id', id);
+        const response = await fetch(endpoint, { signal: controller.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const result = await response.json();
+        const url = new URL(result.url);
+        if (url.protocol !== 'https:') throw new Error('Unsafe audio URL');
+        if (valid()) audio(url.href, fail);
+      } catch { if (valid()) fail(); }
+      finally { clearTimeout(timeout); if (request === controller) request = null; }
+    }
+    audio(`https://music.163.com/song/media/outer/url?id=${encodeURIComponent(id)}.mp3`, fallback);
+  }
+  document.querySelectorAll('button.play').forEach(button => button.addEventListener('click', e => {
+    e.stopPropagation();
+    playSong(button);
+  }));
+  box.querySelector('.close-player').addEventListener('click', () => { stop(); current = null; box.hidden = true; });
+  box.querySelector('.retry-player').addEventListener('click', () => {
+    const button = [...document.querySelectorAll('button.play')].find(b => b.dataset.id === current);
+    if (button) playSong(button);
+  });
+  document.querySelectorAll('.song').forEach(song => {
+    const toggle = song.querySelector('.details-toggle');
+    function expand() {
+      const detail = song.querySelector('.detail');
+      detail.hidden = !detail.hidden;
+      toggle.setAttribute('aria-expanded', String(!detail.hidden));
+    }
+    toggle.addEventListener('click', expand);
+    song.addEventListener('click', e => { if (!e.target.closest('a, button, audio')) expand(); });
+  });
+  let period = 30, studio = false;
+  function applyFilters() {
+    const query = document.getElementById('song-search').value.trim().toLocaleLowerCase();
+    let matching = 0, shown = 0;
+    const now = Date.now();
+    document.querySelectorAll('.song').forEach(card => {
+      const published = Number(card.dataset.published);
+      const match = published > 0 && published <= now && now - published <= period * 86400000
+        && (!studio || card.dataset.live !== '1') && card.dataset.search.includes(query);
+      if (match) matching++;
+      const visible = match && shown < config.top;
+      card.classList.toggle('hidden', !visible);
+      if (visible) {
+        shown++;
+        card.querySelector('.c-rank').textContent = shown;
+        card.classList.toggle('top3', shown <= 3);
+      } else {
+        card.querySelector('.detail').hidden = true;
+        card.querySelector('.details-toggle').setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.getElementById('result-count').textContent = `显示 ${shown} 首，共匹配 ${matching} 首`;
+    document.getElementById('empty-state').hidden = shown > 0;
+  }
+  document.querySelectorAll('#filters button').forEach(button => button.addEventListener('click', () => {
+    const group = button.closest('.filter-group');
+    group.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b === button); b.setAttribute('aria-pressed', String(b === button)); });
+    if (button.dataset.time) period = button.dataset.time === 'week' ? 7 : 30;
+    if (button.dataset.live) studio = button.dataset.live === 'studio';
+    applyFilters();
+  }));
+  document.getElementById('song-search').addEventListener('input', applyFilters);
+  const fresh = document.getElementById('freshness');
+  if (!config.dataAt || Date.now() - config.dataAt * 1000 > 48 * 3600000) {
+    fresh.hidden = false;
+    fresh.textContent = config.dataAt ? '数据已超过 48 小时未更新，当前展示上次采集结果。' : '暂无有效采集时间，请稍后查看更新。';
+  }
+  applyFilters();
+})();
+</script>
+<script type="application/ld+json">{"name": "ncm-scorer ranking", "updated": "2026-12-19 06:43 UTC", "top1": "仓央情歌"}</script>
+</body>
+</html>
